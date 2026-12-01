@@ -295,7 +295,7 @@ function fastTravelHTML(){
     <div class="ft-list">
     ${opts.map((o, i) => `<button class="ft-opt ${state.ftPick === i ? "on" : ""}" data-action="ft-pick" data-i="${i}" aria-label="${esc(o.label)}${o.doors ? `, doors ${esc(o.doors)}` : ""}">
         <b>${esc(o.label)}</b><span class="ft-doors">${esc(o.doors) || "?"}</span></button>
-      ${state.ftPick === i && o.places.length > 1 ? `<div class="ft-which"><p class="small" style="margin:0 0 6px">These look identical. ${esc(tellApart(o.places)) || "Go through a door to see which one you're in."}</p>
+      ${state.ftPick === i && o.places.length > 1 ? `<div class="ft-which"><p class="small" style="margin:0 0 6px">Heads up: these lobbies look identical, and the courses behind their doors are only slightly different. Pick the one you think you're in.</p>
         <div class="row">${o.places.filter(x => P[x]).map(x => `<button class="btn sm primary" data-action="ft-go" data-place="${x}">${esc(P[x].name)}</button>`).join("")}</div></div>` : ""}`).join("")}
     ${warps().filter(w => P[w.place]).map(w => `<button class="ft-opt" data-action="ft-go" data-place="${w.place}"><b>${esc(P[w.place].name)}${w.note ? ` (${esc(w.note)})` : ""}</b></button>`).join("")}
     </div>
