@@ -78,7 +78,7 @@ In logging mode, the fast travel menu has an **Edit** button. Change each option
 
 ## Credits
 
-- **Map data:** every room drawing, exit, connection and star placement was logged by hand from my own playthroughs.
+- **Map data:** every room drawing, exit, connection and star placement was logged by hand from my own playthroughs. Clarifications and confirmations on this data were given via the [wiki](https://b3313.fandom.com/wiki/B3313_Wiki) and [Frostmitch's map](https://b3313.fandom.com/wiki/User_blog:Frostmitch/B3313_Unabandoned_A2:_The_Internal_Plexus_Diagram).
 - **Site code:** written with help from Claude, an AI assistant made by Anthropic.
 - **Testing:** thanks to SimpleFlips, whose B3313 streams got me into the hack. I followed his 100% run start to finish against the map and fixed everything it turned up. He isn't involved with this project.
 - **Star list:** converted from the B3313 star layout for Parallel Launcher. Credit to its author.
