@@ -1383,7 +1383,10 @@ function render(){
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === state.tab));
   const views = { explore:renderExplore, stars:renderStars, find:renderFind, route:renderRoute, check:renderCheck };
   $("#app").innerHTML = topNotices() + (views[state.tab] || renderExplore)();
-  $("#ft").innerHTML = fastTravelHTML();
+  // older copies of index.html don't have a spot for the fast travel button, so make one
+  let ft = $("#ft");
+  if (!ft){ ft = document.createElement("div"); ft.id = "ft"; document.body.appendChild(ft); }
+  ft.innerHTML = fastTravelHTML();
 }
 
 /* ============================== events ============================== */
