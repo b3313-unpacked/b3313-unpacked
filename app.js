@@ -94,6 +94,14 @@ function honeycomb(selected, main, ctx){
 const LOCAL = {};                     // path -> blob URL, read from your repo folder or loaded this session
 const asset = path => LOCAL[path] || path;
 const ASPECT = {}, LOADING = new Set(), BROKEN = new Set();
+// A file caught half-written (say, while a paint program is still saving it) fails to load.
+// Instead of keeping the broken result, try again a moment later, up to 3 times.
+const TRIES = {};
+function retryLater(key, clear){
+  TRIES[key] = (TRIES[key] || 0) + 1;
+  if (TRIES[key] > 3) return;
+  setTimeout(() => { clear(); render(); }, 1200 * TRIES[key]);
+}
 function aspectOf(path){
   const u = asset(path);
   if (ASPECT[u]) return ASPECT[u];
@@ -101,7 +109,7 @@ function aspectOf(path){
     LOADING.add(u);
     const im = new Image();
     im.onload = () => { ASPECT[u] = (im.naturalWidth && im.naturalHeight) ? im.naturalWidth / im.naturalHeight : 4/3; render(); };
-    im.onerror = () => { ASPECT[u] = 4/3; BROKEN.add(path); };
+    im.onerror = () => { ASPECT[u] = 4/3; BROKEN.add(path); retryLater("a|" + u, () => { delete ASPECT[u]; LOADING.delete(u); BROKEN.delete(path); }); };
     im.src = u;
   }
   return 4/3;
@@ -116,8 +124,9 @@ function filledDrawing(path, hex){
   if (!v){
     FILLED[key] = "pending";
     const im = new Image();
-    im.onload = () => { try { FILLED[key] = fillOutline(im, hex); } catch { FILLED[key] = { fail:true }; } render(); };
-    im.onerror = () => { FILLED[key] = { fail:true }; BROKEN.add(path); };
+    const again = () => retryLater("f|" + key, () => { delete FILLED[key]; BROKEN.delete(path); });
+    im.onload = () => { try { FILLED[key] = fillOutline(im, hex); } catch { FILLED[key] = { fail:true }; again(); } render(); };
+    im.onerror = () => { FILLED[key] = { fail:true }; BROKEN.add(path); again(); };
     im.src = u;
   }
   return null;
@@ -216,6 +225,8 @@ function reindex(){
 function applyData(map, stars){
   DATA = {
     version:map.version || 1, start:map.start, art:map.art || [], typeArt:map.typeArt || {}, places:map.places || [],
+    fastTravel:Array.isArray(map.fastTravel) ? map.fastTravel : null,
+    warps:Array.isArray(map.warps) ? map.warps : null,
     stars:(stars && stars.stars) || [],
     switches:(stars && stars.switches && stars.switches.length ? stars.switches : JSON.parse(JSON.stringify(DEFAULT_SWITCHES))).map(w => ({ ...w, places:(w.places || []) })),
     starsMeta:{ source:stars && stars.source, saveFormat:stars && stars.saveFormat }
@@ -228,7 +239,75 @@ function applyData(map, stars){
   if (!P[state.here]) { state.here = DATA.start; state.history = []; state.cameVia = null; }
   state.route = null; state.sel = null;
 }
-function mapObject(){ return { version:DATA.version, start:DATA.start, art:DATA.art, typeArt:DATA.typeArt, places:DATA.places }; }
+
+/* ============================== fast travel ============================== */
+// Each option is what you see when you land: a label, the door numbers left to right,
+// and the place (or places, when they look identical) it could be.
+function defaultFastTravel(){
+  const id = letter => (DATA.places.find(p => p.name.toLowerCase() === `beta lobby ${letter}`) || {}).id;
+  const opts = [
+    { label:"A / E", doors:"3 1 2 4", places:[id("a"), id("e")] },
+    { label:"B", doors:"1 2 3 4", places:[id("b")] },
+    { label:"C", doors:"3 3 1 3", places:[id("c")] }
+  ];
+  return opts.map(o => ({ ...o, places:o.places.filter(Boolean) })).filter(o => o.places.length);
+}
+const fastTravel = () => DATA.fastTravel || defaultFastTravel();
+// Places the game often sends you to on its own, like after dying or collecting a red star.
+function defaultWarps(){
+  const find = name => (DATA.places.find(p => p.name.toLowerCase() === name) || {}).id;
+  return [
+    { place:find("plexal lobby"), note:"Died" },
+    { place:find("plexal upstairs"), note:"Red Star" }
+  ].filter(w => w.place);
+}
+const warps = () => DATA.warps || defaultWarps();
+// For look-alike lobbies: a door with the same description that leads to different places in each.
+function tellApart(ids){
+  const [a, b] = ids.map(i => P[i]); if (!a || !b) return "";
+  for (const e of a.exits){
+    if (!e.label) continue;
+    const f = b.exits.find(x => x.label === e.label);
+    if (f && P[e.to] && P[f.to] && e.to !== f.to) return `"${e.label}" leads to ${P[e.to].name} in ${a.name}, or ${P[f.to].name} in ${b.name}.`;
+  }
+  return "";
+}
+function fastTravelHTML(){
+  if (!state.ftOpen) return `<button class="ft-btn btn primary" data-action="ft-toggle">Fast travel</button>`;
+  const opts = fastTravel();
+  if (state.ftEdit) return `<div class="ft-panel card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Fast travel options</h3><button class="btn sm" data-action="ft-edit">Done</button></div>
+    <p class="small muted" style="margin:-4px 0 8px">Door numbers go left to right as you face them. Give an option two places when they look identical.</p>
+    ${opts.map((o, i) => `<div class="ft-edit-row">
+      <input data-edit="ft-label" data-i="${i}" value="${esc(o.label)}" placeholder="Label" aria-label="Label">
+      <input data-edit="ft-doors" data-i="${i}" value="${esc(o.doors)}" placeholder="e.g. 1 2 3 4" aria-label="Door numbers">
+      ${[0, 1].map(k => `<select data-edit="ft-place" data-i="${i}" data-k="${k}" aria-label="Place"><option value="">${k ? "No second place" : "Choose a room"}</option>${placeOptions(o.places[k], null)}</select>`).join("")}
+      <button class="btn sm danger" data-action="ft-del" data-i="${i}" aria-label="Remove option">✕</button></div>`).join("")}
+    <button class="btn sm" data-action="ft-add">Add option</button>
+    <h3 style="margin:16px 0 4px">Common warps</h3>
+    <p class="small muted" style="margin:0 0 8px">Places the game sends you to on its own.</p>
+    ${warps().map((w, i) => `<div class="ft-edit-row">
+      <select data-edit="warp-place" data-i="${i}" aria-label="Place"><option value="">Choose a room</option>${placeOptions(w.place, null)}</select>
+      <input data-edit="warp-note" data-i="${i}" value="${esc(w.note || "")}" placeholder="Shown in brackets, e.g. Red Star" aria-label="Shown in brackets after the name">
+      <button class="btn sm danger" data-action="warp-del" data-i="${i}" aria-label="Remove warp">✕</button></div>`).join("")}
+    <button class="btn sm" data-action="warp-add">Add warp</button></div>`;
+  return `<div class="ft-panel card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Fast travel</h3>
+      <span class="row">${LOG_MODE ? `<button class="btn sm" data-action="ft-edit">Edit</button>` : ""}<button class="btn sm" data-action="ft-toggle" aria-label="Close">✕</button></span></div>
+    <div class="ft-list">
+    ${opts.map((o, i) => `<button class="ft-opt ${state.ftPick === i ? "on" : ""}" data-action="ft-pick" data-i="${i}" aria-label="${esc(o.label)}${o.doors ? `, doors ${esc(o.doors)}` : ""}">
+        <b>${esc(o.label)}</b><span class="ft-doors">${esc(o.doors) || "?"}</span></button>
+      ${state.ftPick === i && o.places.length > 1 ? `<div class="ft-which"><p class="small" style="margin:0 0 6px">These look identical. ${esc(tellApart(o.places)) || "Go through a door to see which one you're in."}</p>
+        <div class="row">${o.places.filter(x => P[x]).map(x => `<button class="btn sm primary" data-action="ft-go" data-place="${x}">${esc(P[x].name)}</button>`).join("")}</div></div>` : ""}`).join("")}
+    ${warps().filter(w => P[w.place]).map(w => `<button class="ft-opt" data-action="ft-go" data-place="${w.place}"><b>${esc(P[w.place].name)}${w.note ? ` (${esc(w.note)})` : ""}</b></button>`).join("")}
+    </div>
+  </div>`;
+}
+function mapObject(){
+  const m = { version:DATA.version, start:DATA.start, art:DATA.art, typeArt:DATA.typeArt };
+  if (DATA.fastTravel) m.fastTravel = DATA.fastTravel;
+  if (DATA.warps) m.warps = DATA.warps;
+  m.places = DATA.places;
+  return m;
+}
 const exportMap = () => JSON.stringify(mapObject(), null, 2) + "\n";
 function exportStars(){
   // one star per line keeps commits easy to read
@@ -242,7 +321,7 @@ function exportStars(){
 /* ============================== state ============================== */
 const state = {
   tab:"explore", here:"castle_grounds", cameVia:null, history:[], checked:new Set(), route:null,
-  pinSize:"l", fadePins:false,
+  pinSize:"l", fadePins:false, ftOpen:false, ftEdit:false, ftPick:null,
   rsQ:"", rsMin:0, rsConn:[], rsConnQ:"", rsShow:48, starQ:"", starC:"all", starShow:"all", planFrom:null, planTo:"", showIO:false,
   edit:false, sel:null, placing:null, newKind:null, newFor:null, newName:"",
   dirty:false, choose:null, confirm:null, picking:false, pickQ:"", delConfirm:null,
@@ -338,6 +417,11 @@ async function useFolder(h){
 // assets/art are added to the picture list, and deleted files are forgotten.
 const FILESIG = {};
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+let rescanTimer = null;
+function scheduleRescan(){
+  if (rescanTimer) return;
+  rescanTimer = setTimeout(async () => { rescanTimer = null; try { if (await indexAssets()) render(); } catch {} }, 2500);
+}
 async function indexAssets(){
   let changed = false, artRead = false;
   const found = new Set();
@@ -349,6 +433,8 @@ async function indexAssets(){
       if (fh.kind !== "file" || name.startsWith(".") || !IMAGE_EXT.test(name)) continue;
       const path = `assets/${sub}/${name}`, file = await fh.getFile(), sig = file.size + ":" + file.lastModified;
       found.add(path);
+      // saved in the last couple of seconds? it may still be being written, so look again shortly
+      if (Date.now() - file.lastModified < 2000 && FILESIG[path] !== sig){ scheduleRescan(); continue; }
       if (FILESIG[path] !== sig){
         if (LOCAL[path]) URL.revokeObjectURL(LOCAL[path]);
         LOCAL[path] = URL.createObjectURL(file); FILESIG[path] = sig; changed = true;
@@ -502,6 +588,13 @@ function goBack(){
   Object.assign(state, { here:h.here, cameVia:h.cameVia, sel:null, placing:null, choose:null, confirm:null, picking:false });
   if (state.route) reroute();
   render();
+}
+function fastTravelTo(pid){
+  if (!P[pid]) return;
+  setHere(pid);
+  Object.assign(state, { tab:"explore", ftOpen:false, ftPick:null });
+  toast(`You're now in ${P[pid].name}.${state.route && !state.route.done ? " Rerouted from here." : ""}`);
+  window.scrollTo(0, 0);
 }
 function setHere(pid){
   if (pid !== state.here) state.history.push({ here:state.here, cameVia:state.cameVia });
@@ -990,6 +1083,8 @@ function deletePlace(p){
   }));
   DATA.stars.forEach(s => groupsOf(s).forEach(g => { if (placeFor(s, g) === p.id) setPlaceFor(s, g, null); }));
   DATA.switches.forEach(w => { w.places = w.places.filter(x => x !== p.id); });
+  if (DATA.fastTravel) DATA.fastTravel.forEach(o => { o.places = o.places.filter(x => x !== p.id); });
+  if (DATA.warps) DATA.warps = DATA.warps.filter(w => w.place !== p.id);
   state.history = state.history.filter(h => h.here !== p.id);
   if (state.here === p.id){
     state.here = state.history.length ? state.history.pop().here : DATA.start;
@@ -1288,6 +1383,7 @@ function render(){
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === state.tab));
   const views = { explore:renderExplore, stars:renderStars, find:renderFind, route:renderRoute, check:renderCheck };
   $("#app").innerHTML = topNotices() + (views[state.tab] || renderExplore)();
+  $("#ft").innerHTML = fastTravelHTML();
 }
 
 /* ============================== events ============================== */
@@ -1406,6 +1502,22 @@ document.addEventListener("click", ev => {
     "toggle-switch-place": () => { const w = SWITCH[el.dataset.sw]; w.places = w.places.includes(p.id) ? w.places.filter(x => x !== p.id) : [...w.places, p.id]; markDirty(); },
     "toggle-switch": () => { const id = el.dataset.sw; state.checked.has(id) ? state.checked.delete(id) : state.checked.add(id); saveProgress(); },
     "route-switch": () => { if (startRoute(SWITCH[el.dataset.sw].places)){ state.tab = "explore"; state.edit = false; window.scrollTo(0, 0); } },
+    "ft-toggle": () => { state.ftOpen = !state.ftOpen; state.ftEdit = false; state.ftPick = null; },
+    "ft-pick": () => {
+      const o = fastTravel()[+el.dataset.i]; if (!o) return;
+      if (o.places.length > 1){ state.ftPick = state.ftPick === +el.dataset.i ? null : +el.dataset.i; return; }
+      fastTravelTo(o.places[0]);
+    },
+    "ft-go": () => fastTravelTo(el.dataset.place),
+    "ft-edit": () => {
+      state.ftEdit = !state.ftEdit;
+      if (state.ftEdit && !DATA.fastTravel) DATA.fastTravel = defaultFastTravel();
+      if (state.ftEdit && !DATA.warps) DATA.warps = defaultWarps();
+    },
+    "warp-add": () => { DATA.warps.push({ place:"", note:"" }); markDirty(); },
+    "warp-del": () => { DATA.warps.splice(+el.dataset.i, 1); markDirty(); },
+    "ft-add": () => { DATA.fastTravel.push({ label:"New", doors:"", places:[] }); markDirty(); },
+    "ft-del": () => { DATA.fastTravel.splice(+el.dataset.i, 1); markDirty(); },
     "pin-size": () => { state.pinSize = el.dataset.v; savePrefs(); },
     "pin-fade": () => { state.fadePins = !state.fadePins; savePrefs(); },
     "rs-add": () => { if (!state.rsConn.includes(el.dataset.place)) state.rsConn.push(el.dataset.place); state.rsConnQ = ""; state.rsShow = 48; },
@@ -1461,6 +1573,14 @@ function applyEdit(el){
     case "alt-twoway": el.checked ? linkAlt(e, +el.dataset.i) : unlinkAlt(e, +el.dataset.i); break;
     case "alt-note": e.alts[+el.dataset.i].note = v; break;
     case "newname": state.newName = v; return;
+    case "ft-label": DATA.fastTravel[+el.dataset.i].label = v; break;
+    case "warp-place": DATA.warps[+el.dataset.i].place = v; break;
+    case "warp-note": DATA.warps[+el.dataset.i].note = v; break;
+    case "ft-doors": DATA.fastTravel[+el.dataset.i].doors = v; break;
+    case "ft-place": {
+      const o = DATA.fastTravel[+el.dataset.i], k = +el.dataset.k;
+      o.places[k] = v; o.places = o.places.filter(Boolean); break;
+    }
     case "in-dest": {
       const x = EX[el.dataset.exit]; if (!x || !v) return;
       setDest(x, el.dataset.key, v);

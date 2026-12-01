@@ -9,7 +9,7 @@
     {"id":"sw_yellow","color":"yellow","name":"Yellow switch","places":["holy_yellow_switch_palace"]}
   ],
   "stars": [
-    {"id":"s_63_7","course":"Aquatic Tunnel","color":"yellow","name":"8 Red Coins","save":{"offset":63,"bit":7},"place":"aquarium_limbo"},
+    {"id":"s_63_7","course":"Aquatic Tunnel","color":"yellow","name":"8 Red Coins","save":{"offset":63,"bit":7},"place":"aquarium_limbo","notes":"Open the item box, then collect the last red coin"},
     {"id":"s_64_0","course":"Aquatic Tunnel","color":"yellow","name":"End of the tunnel","save":{"offset":64,"bit":0},"place":"aquarium_limbo"},
     {"id":"s_47_0","course":"Athletic Fortress","color":"yellow","name":"8 Red Coins","save":{"offset":47,"bit":0},"place":"athletic_fortress"},
     {"id":"s_61_5","course":"Battle Fort","color":"yellow","name":"5 Silver Stars","save":{"offset":61,"bit":5},"place":"battle_fort"},
@@ -212,7 +212,7 @@
     {"id":"s_40_0","course":"Hazardous Highway","color":"yellow","name":"In an alcove near the flat stone platforms","save":{"offset":40,"bit":0},"place":"hazardous_highway","notes":"ACT1"},
     {"id":"s_25_0","course":"Hazy Maze Cave (beta)","color":"yellow","name":"8 Red Coins","save":{"offset":25,"bit":0},"place":"hazy_maze_cave_beta"},
     {"id":"s_25_1","course":"Hazy Maze Cave (beta)","color":"yellow","name":"Island in the underground lake","save":{"offset":25,"bit":1},"place":"hazy_maze_cave_beta"},
-    {"id":"s_25_2","course":"Hazy Maze Cave (beta)","color":"yellow","name":"Navigate te deadly maze","save":{"offset":25,"bit":2},"place":"hazy_maze_cave_beta"},
+    {"id":"s_25_2","course":"Hazy Maze Cave (beta)","color":"yellow","name":"Navigate the deadly maze","save":{"offset":25,"bit":2},"place":"hazy_maze_cave_beta"},
     {"id":"s_24_3","course":"Hazy Memory Cave","color":"yellow","name":"Watch for the rolling rocks","save":{"offset":24,"bit":3},"place":"hazy_memory_cave"},
     {"id":"s_24_4","course":"Hazy Memory Cave","color":"yellow","name":"On the island on the underground lake","save":{"offset":24,"bit":4},"place":"hazy_memory_cave"},
     {"id":"s_24_5","course":"Hazy Memory Cave","color":"yellow","name":"Long jump across pits past the underground lake","save":{"offset":24,"bit":5},"place":"hazy_memory_cave"},
@@ -436,7 +436,7 @@
     {"id":"s_65_7","course":"Wet-Dry World (beta)","color":"yellow","name":"Top of the course","save":{"offset":65,"bit":7},"place":"wet_dry_world_beta"},
     {"id":"s_33_1","course":"Whomp's Kingdom","color":"yellow","name":"8 Red Coins","save":{"offset":33,"bit":1},"place":"whomp_s_kingdom"},
     {"id":"s_21_5","course":"Whomp's Kingdom","color":"yellow","name":"Top of the structure","save":{"offset":21,"bit":5},"place":"whomp_s_kingdom"},
-    {"id":"s_21_6","course":"Whomp's Kingdom","color":"yellow","name":"SMG2 Island with 5 piranha plants","save":{"offset":21,"bit":6},"place":"whomp_s_kingdom","notes":"ACT1"},
+    {"id":"s_21_6","course":"Whomp's Kingdom","color":"yellow","name":"SMG2 Island with 5 piranha plants","save":{"offset":21,"bit":6},"place":"whomp_s_kingdom"},
     {"id":"s_22_1","course":"Whomp's Prison","color":"yellow","name":"8 Red Coins","save":{"offset":22,"bit":1},"place":"whomp_s_prison"},
     {"id":"s_22_2","course":"Whomp's Prison","color":"yellow","name":"Top floor of the prison","save":{"offset":22,"bit":2},"place":"whomp_s_prison"},
     {"id":"s_63_5","course":"Wiggler's Cave","color":"yellow","name":"5 Silver Stars","save":{"offset":63,"bit":5},"place":"wiggler_s_cave"},
